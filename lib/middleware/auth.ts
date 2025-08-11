@@ -43,7 +43,7 @@ export async function verifyRequestToken(
     }
   }
 
-  // 2) Access missing or expired -> try refresh token
+  // 2) Access missing or expired -> try refresh token again 
   if (!refreshToken) {
     return { valid: false, status: 401, message: 'No token provided' };
   }
@@ -52,6 +52,7 @@ export async function verifyRequestToken(
     const payload = verifyRefreshToken<RefreshPayload>(refreshToken);
     const rtJti = payload.jti;
     if (!rtJti) return { valid: false, status: 401, message: 'Invalid refresh token (no jti)' };
+
 
     // Find stored refresh token by jti
     const existing = await prisma.refreshToken.findUnique({ where: { jti: rtJti } });
