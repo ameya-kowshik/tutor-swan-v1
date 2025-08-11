@@ -1,0 +1,374 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  //  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  password     String
+  status      adminStatus @default(PENDING_OTP)
+  institute_id String
+  institute    Institute?
+  emailVerified   Boolean  @default(false)
+  refreshToken  RefreshToken[] 
+  
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  @@index([email])
+  @@index([institute_id])
+}
+
+model Teacher {
+  id                String                @id @default(uuid())
+  name              String
+  email             String                @unique
+  password          String
+  status            UserStatus            @default(PENDING_OTP)
+  institute_id      String
+  institute         Institute             @relation(fields: [institute_id], references: [id], onDelete: Cascade)
+  papers            Paper[]
+  evaluations_count Int                   @default(0)
+  results           Result[]              @relation("TeacherResults")
+  overrideLogs      FeedbackOverrideLog[]
+  created_at        DateTime              @default(now())
+  emailVerified     Boolean               @default(false)
+  refreshToken  RefreshToken[]             
+  updated_at        DateTime              @updatedAt
+  deleted_at        DateTime?
+
+  @@index([email])
+  @@index([institute_id])
+}
+
+model Student {
+  id              String        @id @default(uuid())
+  name            String
+  email           String        @unique
+  password        String
+  academicGroupId String
+  academicGroup   AcademicGroup @relation(fields: [academicGroupId], references: [id], onDelete: Cascade)
+
+  roll_number    String
+  status         UserStatus     @default(PENDING_OTP)
+  institute_id   String
+  institute      Institute      @relation(fields: [institute_id], references: [id], onDelete: Cascade)
+  yearly_reports YearlyReport[]
+  results        Result[]       @relation("StudentResults")
+  created_at     DateTime       @default(now())
+  refreshToken  RefreshToken[]
+  updated_at     DateTime       @updatedAt
+  deleted_at     DateTime?
+
+  @@unique([roll_number, institute_id, academicGroupId])
+  @@index([roll_number])
+  @@index([email])
+  @@index([institute_id, academicGroupId])
+}
+
+model Result {
+  id              String        @id @default(uuid())
+  student_id      String
+  student         Student       @relation("StudentResults", fields: [student_id], references: [id], onDelete: Cascade)
+  paper_id        String
+  paper           Paper         @relation(fields: [paper_id], references: [id], onDelete: Cascade)
+  teacher_id      String
+  teacher         Teacher       @relation("TeacherResults", fields: [teacher_id], references: [id], onDelete: Cascade)
+  subject_id      String
+  subject         Subject       @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  total_marks     Int           @default(0)
+  academicGroupId String
+  academicGroup   AcademicGroup @relation(fields: [academicGroupId], references: [id], onDelete: Cascade)
+
+  roll_number                Int
+  total_marks_obtained_final Int           @default(0)
+  difficulty_level           String
+  questions                  Json
+  status                     ResultStatus  @default(Pending)
+  grade                      Json
+  analytics                  Json
+  feedback                   Json
+  is_published               Boolean       @default(false)
+  published_at               DateTime?
+  yearly_report_id           String?
+  yearly_report              YearlyReport? @relation(fields: [yearly_report_id], references: [id])
+  created_at                 DateTime      @default(now())
+  updated_at                 DateTime      @updatedAt
+
+  overrideLogs FeedbackOverrideLog[]
+
+  @@index([student_id])
+  @@index([paper_id])
+  @@index([teacher_id])
+  @@index([status])
+  @@index([subject_id])
+  @@index([yearly_report_id])
+  @@index([academicGroupId])
+  @@index([created_at])
+}
+
+model Paper {
+  id              String          @id @default(uuid())
+  title           String
+  subject_id      String
+  subject         Subject         @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  questions       PaperQuestion[]
+  teacher_id      String
+  teacher         Teacher         @relation(fields: [teacher_id], references: [id], onDelete: Cascade)
+  results         Result[]
+  academicGroupId String
+  academicGroup   AcademicGroup   @relation(fields: [academicGroupId], references: [id], onDelete: Cascade)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([teacher_id])
+  @@index([subject_id])
+}
+
+model PaperQuestion {
+  id                   String                @id @default(uuid())
+  paperId              String
+  paper                Paper                 @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  mainQuestionNumber   Int
+  subQuestionNumber    String
+  minMarks             Int
+  maxMarks             Int
+  answer               String
+  answerFileUrl        String? // If you store files in S3 or similar
+  feedbackOverrideLogs FeedbackOverrideLog[]
+
+  @@unique([paperId, mainQuestionNumber, subQuestionNumber])
+}
+
+model YearlyReport {
+  id         String   @id @default(uuid())
+  student_id String
+  student    Student  @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  year       Int
+  results    Result[]
+
+  @@unique([student_id, year])
+}
+
+model Institute {
+  id             String          @id @default(uuid())
+  name           String
+  code           String          @unique
+  plan           String
+  address        String
+  email          String          @unique
+  amount_paid    Float           @default(0.0)
+  student_limit  Int             @default(0)
+  student_count  Int             @default(0)
+  type           InstituteType
+  admin_id       String          @unique
+  admin          Admin           @relation(fields: [admin_id], references: [id])
+  teachers       Teacher[]
+  students       Student[]
+  subjects       Subject[]
+  academicGroups AcademicGroup[]
+  transactions   Transaction[]
+  created_at     DateTime        @default(now())
+  updated_at     DateTime        @updatedAt
+
+  @@index([email])
+  @@index([code])
+}
+
+model Transaction {
+  id             String        @id @default(uuid())
+  institute_id   String
+  institute      Institute     @relation(fields: [institute_id], references: [id], onDelete: Cascade)
+  amount         Float
+  plan           String
+  students_added Int
+  payment_id     String
+  method         String
+  status         PaymentStatus
+  created_at     DateTime      @default(now())
+}
+
+model OtpToken {
+  id        String   @id @default(cuid())
+  email     String
+  otp       String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  meta      Json?
+  attempts  Int      @default(0)
+}
+
+model AcademicGroup {
+  id String @id @default(uuid())
+  
+  department String? // e.g., "CSE", "ECE"
+  year       Int? // e.g., 2
+  section    String? // e.g., "A", optional
+
+  label String // "10 A" or "CSE 2 B" – auto-generated
+
+  instituteId String
+  institute   Institute @relation(fields: [instituteId], references: [id], onDelete: Cascade)
+
+  students Student[]
+  results  Result[]
+  papers   Paper[]
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@unique([instituteId, label])
+}
+
+model Notification {
+  id         String            @id @default(uuid())
+  user_id    String
+  role       UserRole
+  type       NotificationType?
+  content    String
+  is_read    Boolean           @default(false)
+  created_at DateTime          @default(now())
+  updated_at DateTime          @updatedAt
+  deleted_at DateTime?
+
+  @@index([user_id])
+}
+
+model FeedbackOverrideLog {
+  id           String        @id @default(uuid())
+  result_id    String
+  teacher_id   String
+  question_id  String
+  question     PaperQuestion @relation(fields: [question_id], references: [id], onDelete: Cascade)
+  old_grade    Json
+  new_grade    Json
+  old_feedback Json
+  new_feedback Json
+  reason       String?
+  created_at   DateTime      @default(now())
+
+  result  Result  @relation(fields: [result_id], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacher_id], references: [id], onDelete: Cascade)
+}
+
+model Subject {
+  id          String    @id @default(uuid())
+  name        String
+  institute   Institute @relation(fields: [instituteId], references: [id], onDelete: Cascade)
+  instituteId String
+
+  papers    Paper[]
+  results   Result[]
+  resources LearningResource[]
+
+  @@unique([name, instituteId])
+}
+
+model LearningResource {
+  id         String   @id @default(uuid())
+  topic      String
+  subject_id String
+  subject    Subject  @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  url        String
+  created_at DateTime @default(now())
+
+  @@index([subject_id])
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid())
+  jti        String   @unique
+  tokenHash  String
+  adminId    String?
+  teacherId  String?
+  studentId  String?
+
+  admin      Admin?    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  teacher    Teacher?  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  student    Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  revoked    Boolean  @default(false)
+  replacedBy String?
+
+  @@index([adminId])
+  @@index([teacherId])
+  @@index([studentId])
+
+}
+
+
+enum UserRole {
+  Admin
+  Teacher
+  Student
+}
+
+enum PaymentStatus {
+  Pending
+  Success
+  Failed
+}
+
+enum OtpType {
+  SIGNUP
+  LOGIN
+  PASSWORD_RESET
+}
+
+enum InstituteType {
+  SCHOOL
+  COLLEGE
+}
+
+enum UserStatus {
+  PENDING_OTP
+  PENDING_APPROVAL
+  ACTIVE
+  BLOCKED
+}
+
+enum ResultStatus {
+  Pending
+  Reviewed
+  Published
+}
+
+enum DifficultyLevel {
+  Easy
+  Medium
+  Hard
+}
+
+enum NotificationType {
+  General
+  Result
+  Paper
+  Class
+  ClassDivision
+  Institute
+  Transaction
+}
+
+enum adminStatus {
+  PENDING_OTP
+  PENDING_PAYMENT
+  ACTIVE
+}
+
