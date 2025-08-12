@@ -10,7 +10,7 @@
  * @returns A combined label string
  */
 export function generateAcademicGroupLabel(
-    instituteType: "school" | "college",
+    instituteType: "SCHOOL" | "COLLEGE",
     year: string | number,
     department: string | null,
     section: string
@@ -18,7 +18,7 @@ export function generateAcademicGroupLabel(
     const cleanYear = String(year).trim();
     const cleanSection = section.trim();
   
-    if (instituteType === "college") {
+    if (instituteType === "COLLEGE") {
       if (!department) {
         throw new Error("Department is required for college academic groups.");
       }
